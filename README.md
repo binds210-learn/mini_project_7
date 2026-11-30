@@ -19,6 +19,8 @@ About **1 in 3 students** at the Polytechnic Institute of Portalegre (IPP), Port
 
 **Final Presentation:** [Mission Graduation – Gamma](https://gamma.app/docs/Mission-Graduation-No-Student-Left-Behind-cozn5hbx3u9bx6s)
 
+**Tableau Dashboard:** [Mission Graduation – Tableau Public](https://public.tableau.com/authoring/MissionGraduation/12-MissionGraduation#1)
+
 ## 2. Research Questions
 
 1. Can we predict whether a student will drop out or graduate, using information available about them during their first year?
