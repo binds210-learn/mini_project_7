@@ -1,149 +1,188 @@
-# Project Title
+# Mission Graduation – No Student Left Behind
 
-*Replace this title with the name of your project.*
+*Using machine learning to find students at risk of dropping out*
 
 ## 1. Project Overview
 
-Provide a brief description of your Machine Learning project and its business context.
+About **1 in 3 students** at the Polytechnic Institute of Portalegre (IPP), Portugal, leaves before graduating (38% in our data). Every dropout means a lost opportunity for the student and lost resources for the university.
 
-Explain:
+**Business problem:** the university wants fewer students to drop out. To do this, it needs to know **which students are at risk early enough** to offer them support, and **which factors are linked to dropout**.
 
-- What business problem are you trying to address?
-- Why is this problem relevant to the organization or stakeholders?
-- What are the main objectives of your project?
-- How could Machine Learning help address the problem?
-- What type of Machine Learning problem are you solving (classification or regression)?
+**Objectives:**
+- Build a model that predicts whether a student will **drop out or graduate**.
+- Identify the factors most associated with dropout.
+- Give the student support office a **ranked list of currently enrolled students** by dropout risk, so advisors can contact the highest-risk students first.
 
-**Final Presentation:** Add a link to your final presentation here when it is available.
+**How machine learning helps:** advisors cannot follow every student closely. A model trained on past students can flag current students whose profile looks like past dropouts, so limited support resources go where they are most needed.
+
+**Type of problem:** binary **classification** (Dropout vs Graduate).
+
+**Final Presentation:** [Mission Graduation – Gamma](https://gamma.app/docs/Mission-Graduation-No-Student-Left-Behind-cozn5hbx3u9bx6s)
 
 ## 2. Research Questions
 
-List the main questions your project aims to answer.
+1. Can we predict whether a student will drop out or graduate, using information available about them during their first year?
+2. Which student characteristics (academic, financial, demographic, admission) are most strongly associated with dropout?
+3. Which currently enrolled students are most at risk, and how could the university use this to prioritise support?
+4. Which model gives the best balance between **finding dropouts** and **avoiding false alarms**?
 
-Consider questions related to:
+**Target variable:** `target`, restricted to **Dropout** and **Graduate**.
+The original dataset also has the class **Enrolled** (students still studying). These students have no final outcome yet, so they were **excluded from training and testing** and used only for prediction. This makes the target a clear, final outcome that matches the business question: *will this student leave without graduating?*
 
-- What outcome are you trying to predict?
-- Which variables might help explain or predict that outcome?
-- What patterns or relationships are relevant to the business problem?
-- How could the predictions support business decisions?
-- What would constitute a useful predictive model in this context?
-
-Clearly define your **target variable** and explain why it is appropriate for the business problem.
+**What counts as a useful model:** one that finds most future dropouts (**high recall for Dropout**) while keeping false alarms reasonable (**F1 for Dropout**). Missing an at-risk student is more costly than an extra conversation with an advisor.
 
 ## 3. Dataset Description
 
-Describe the datasets used in the project.
+**Source:** [UCI Machine Learning Repository – Predict Students' Dropout and Academic Success](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success) (Realinho et al., 2021), CC BY 4.0. Data from the Polytechnic Institute of Portalegre, Portugal.
 
-Include:
+**Size and structure:** one table, **4,424 students × 37 columns** (36 features + target), semicolon-separated (`data/raw/data.csv`).
 
-- Data sources and their origin.
-- Main variables and their meaning.
-- Dataset size and structure.
-- Identification of the target variable and potential predictors.
-- Relationships between datasets, when applicable.
-- Any relevant limitations.
+| Outcome | Students |
+|---|---|
+| Graduate | 2,209 (50%) |
+| Dropout | 1,421 (32%) |
+| Enrolled | 794 (18%) |
+
+**Main variable groups:**
+- **Demographic:** age at enrollment, gender, marital status, nationality, international, displaced
+- **Socio-economic:** parents' qualifications and occupations, scholarship holder, debtor, tuition fees up to date
+- **Admission:** application mode, application order, course, previous qualification and grade, admission grade
+- **Academic performance:** curricular units credited, enrolled, evaluated, approved, grade and without evaluations, for the 1st and 2nd semester
+- **Macro-economic:** unemployment rate, inflation rate, GDP (one value per enrolment year)
+
+**Limitations:**
+- Data from **one institution**, so results may not transfer to other universities.
+- Many categorical variables are stored as **number codes**, which need decoding and grouping.
+- Semester results are only known after each semester, which limits how early a prediction can be made.
 
 ### Main Data Quality Issues
 
-Describe the most important data quality problems identified during the initial exploration.
-
-Consider issues such as missing values, duplicated records, inconsistent categories, outliers, or class imbalance, when applicable.
+- **No missing values and no duplicated rows** in the raw data.
+- **Codes stored as integers:** categories such as course, occupation and qualification are numbers whose values have no numeric meaning (e.g. course 9500 is not "more" than course 33).
+- **High cardinality:** parents' occupation (32 and 46 codes), parents' qualification (29 and 34 codes) and application mode (18 codes), many with very few students.
+- **Hidden missing values:** code 34 ("Unknown") in parents' qualification, and codes 90/99 ("Other"/"blank") in occupation.
+- **180 students with 0 enrolled units in both semesters**, including 75 who graduated. These zeros look like missing data rather than real values.
+- **Class imbalance:** about 61% graduates vs 39% dropouts after removing enrolled students (moderate).
+- **Column names** with spaces, apostrophes, brackets, a tab and a typo ("Nacionality").
 
 ### Data Cleaning and Preparation
 
-Summarize how you addressed these issues and prepared the data for analysis.
+- **Column names:** converted to lowercase snake_case; "nacionality" renamed to "nationality".
+- **Grouping high-cardinality categories:**
+  - Parents' occupations → about 12 main occupation groups (nominal).
+  - Application mode, marital status, course and nationality → readable, grouped labels (nominal).
+- **Ordinal encoding:** previous and parents' qualifications mapped to ordered education levels; application order reversed so a higher value means a stronger preference.
+- **Unknown values:** parents' qualification code 34 left as missing and filled **after the split** (median + "unknown" indicator).
+- **Binary features** kept as 0/1.
+- **Feature selection:**
+  - Categorical features: **chi-square test** and Cramér's V against the target.
+  - Numerical features: **standardised mean differences** between dropouts and graduates.
+  - **Correlation check** to remove features repeating the same information (e.g. 1st vs 2nd semester approved units, r ≈ 0.9).
+- **Class imbalance:** handled with a **stratified split** and by using **recall and F1 for Dropout** instead of accuracy.
 
-Explain any important decisions related to:
-
-- Missing values and duplicated records.
-- Categorical encoding and numerical transformations.
-- Feature selection or feature engineering.
-- Outlier treatment, when appropriate.
-- Class imbalance, if applicable.
-
-Explain how you prevented **data leakage**, particularly when applying preprocessing transformations or resampling techniques.
+**Preventing data leakage:**
+- Fixed, row-by-row mappings (groupings, levels) were applied before the split, because they learn nothing from the data.
+- Everything that learns from data (imputation, scaling, one-hot encoding) was placed in a **scikit-learn `Pipeline` with `ColumnTransformer`** and fitted on the **training data only**.
+- Feature selection tests (chi-square, mean differences, correlation) were run on the **training data only**.
+- Hyperparameters were chosen with **cross-validation on the training data**; the test set was used **once**, for the final evaluation.
 
 ## 4. Methodology
 
-Explain the Machine Learning workflow followed throughout the project.
+- **Exploratory Data Analysis:** distributions and value counts for every column; dropout rates per group for categorical and binary features (e.g. debtors, tuition fees, gender, scholarship); group averages and boxplots for numerical features; correlation heatmaps.
 
-Your methodology should cover the relevant aspects of the analysis, including:
+- **Data splitting:** enrolled students removed; **80/20 train/test split**, **stratified** on the target so both sets keep the same dropout share; `random_state=42` for reproducibility; the same split used for all models.
 
-- **Exploratory Data Analysis (EDA):** How did you explore the data, identify patterns, and investigate relationships between variables?
+- **Selected features (12):** `application_mode_group`, `course_name`, `prev_qual_level`, `debtor`, `tuition_fees_up_to_date`, `gender`, `scholarship_holder`, `curricular_units_2nd_sem_enrolled`, `curricular_units_2nd_sem_approved`, `curricular_units_2nd_sem_grade`, `age_at_enrollment`, `admission_grade`.
 
-- **Data Splitting:** How did you divide the data into training and test sets? Did you use stratification for classification, when appropriate? How did you ensure reproducibility?
+- **Preprocessing:** one shared `ColumnTransformer` for all models (`notebooks/selected_features_pipeline.ipynb`):
+  - Ordinal → `SimpleImputer(median, add_indicator=True)` + `MinMaxScaler`
+  - Nominal → `OneHotEncoder(handle_unknown="ignore")`
+  - Numerical → `MinMaxScaler`
+  - Binary → passthrough
 
-- **Preprocessing:** Which transformations did you apply, and why? Did you use scikit-learn pipelines to organize the workflow and prevent data leakage?
+  Scaling matters for distance-based (KNN) and linear (Logistic Regression) models; tree models do not need it but are not harmed by it.
 
-- **Model Selection:** Which Machine Learning algorithms did you consider, and why were they appropriate for the problem?
+- **Model selection:** KNN (baseline), Logistic Regression, Decision Tree, Random Forest and Gradient Boosting (AdaBoost was also tried during tuning). These cover distance-based, linear, single-tree and ensemble (bagging and boosting) approaches.
 
-- **Model Comparison:** Train and compare at least three Machine Learning models using a consistent evaluation methodology.
+- **Model comparison:** all models used the same features, split, preprocessing and metrics.
 
-- **Evaluation Metrics:** Which metrics did you select, and why are they appropriate for the business problem? Consider the implications of different types of prediction errors.
+- **Evaluation metrics:** **Dropout** is the positive class.
+  - **Recall (Dropout):** how many real dropouts the model finds. Missing one is the costly error.
+  - **F1 (Dropout):** balances recall with precision, so the model does not flag everyone.
+  - Accuracy is reported but not used for selection.
 
-- **Model Validation:** How did you evaluate model performance and assess its ability to generalize to unseen data?
+- **Model validation:** hyperparameters tuned with **`GridSearchCV`, 4-fold cross-validation** on the training set, scored with F1 for Dropout; **train vs test** results compared to check for overfitting.
 
-- **Class Imbalance (if applicable):** Did you investigate the distribution of the target classes? If necessary, which techniques did you consider to address imbalance, and how did you evaluate their impact?
+- **Class imbalance:** moderate (61/39). Addressed through stratification and recall/F1-based evaluation.
 
-- **Model Selection and Interpretation:** How did you select your final model? What can you learn from its predictions, coefficients, feature importances, or other interpretation methods, when applicable?
-
-Explain the reasoning behind your methodological choices rather than simply listing the algorithms or Python libraries used.
+- **Final model selection and interpretation:** the model with the best Dropout F1 was selected. The most relevant features were 2nd-semester approved units, enrolled units and grades, tuition fees up to date, and the application mode "international student". These show associations with dropout, not causes.
 
 ## 5. Key Findings
 
-Summarize the most relevant results of your analysis.
+**Exploratory findings:**
+- Students **not up to date with tuition fees** drop out far more often; tuition fees had the strongest link with dropout (Cramér's V ≈ 0.45).
+- **Course** and **application mode** are strongly associated with dropout.
+- **Scholarship holders** drop out less, **debtors** more.
+- **Men** dropped out more often than women (45% vs 25% in the full data).
+- **Academic results** separate the groups most clearly: dropouts pass far fewer units and have much lower grades (e.g. 2nd-semester grade 6.0 vs 12.7).
+- Dropouts are on average **about 4.5 years older** at enrollment.
+- Macro-economic variables (GDP, inflation, unemployment) show almost no difference.
 
-Support your findings with appropriate evidence, including:
+**Model comparison (test set):**
 
-- Relevant findings from exploratory data analysis.
-- A comparison of the performance of the evaluated models.
-- Appropriate evaluation metrics and visualizations.
-- Identification of the best-performing model according to your chosen criteria.
-- Interpretation of the results in relation to the business problem.
+| Model | Dropout F1 | Dropout Recall | Accuracy |
+|---|---|---|---|
+| **Logistic Regression** (tuned) | **0.901** | **0.863** | **0.909** |
+| Gradient Boosting (tuned) | 0.869 | 0.820 | 0.904 |
+| Decision Tree (tuned) | 0.840 | 0.854 | 0.873 |
+| Random Forest | 0.806 | 0.806 | 0.902 |
+| KNN (baseline) | 0.747 | 0.669 | 0.822 |
 
-Where appropriate, discuss potential overfitting, underfitting, class imbalance, or differences between training and validation performance.
+- **Best model:** Logistic Regression with GridSearchCV. It finds about **86% of dropouts** with the best F1.
+- **Overfitting:** train and test scores were close for the boosting models (e.g. Gradient Boosting: 0.91 train vs 0.90 test accuracy). Tuning Gradient Boosting changed its test results by only 1–2 students, meaning the starting settings were already close to the best.
+- **Feature selection helped:** KNN improved from about 0.57 to 0.67 Dropout recall after feature selection.
+- **Predictions for enrolled students:** the final model flags **383 of 794 enrolled students (48%)** as at risk of dropping out.
 
-Avoid drawing conclusions that are not supported by the available evidence.
+Figures are saved in `figures/`.
 
 ## 6. Conclusions
 
-Explain how your findings address the original research questions.
-
-In particular:
-
-- How well does your selected model address the predictive problem?
-- Which factors appear most relevant to the predictions, when they can be meaningfully interpreted?
-- What are the main limitations of your model and analysis?
-- How could the model's predictions support business decisions?
-- What recommendations would you make based on your findings?
-
-Distinguish between **predictive performance** and **business usefulness**.
-
-Justify your conclusions using the results of your analysis.
+- **Predictive performance:** the final Logistic Regression model finds about 86% of dropouts with an F1 of 0.90 on unseen test students, a large improvement on the KNN baseline (F1 0.75).
+- **Most relevant factors:** 2nd-semester approved units, enrolled units and grades; tuition fees up to date; and the application mode "international student".
+- **Business usefulness:** the model can produce a **ranked risk list** of enrolled students. Advisors can start with the highest-risk students instead of trying to reach everyone.
+- **Recommendations for the university:**
+  1. Contact the highest-risk students first.
+  2. Act early when tuition fees are not paid (payment plans, financial advice).
+  3. Monitor passed courses and grades each semester, and offer tutoring when they drop.
+  4. Check in when a student takes fewer courses.
+  5. Support international students from day one.
+- **Limitations:**
+  - The model still misses about **1 in 7** dropouts, and some flagged students would have stayed anyway.
+  - The features show **patterns, not causes** (e.g. unpaid fees may be a result of leaving).
+  - Data from **one institution**.
+  - Using **2nd-semester data** limits how early the university can intervene.
+  - Supporting all 383 flagged students assumes enough resources.
+  - Sensitive features (e.g. gender) require careful and fair use.
 
 ## 7. Next Steps
 
-Describe possible improvements, additional analyses, or future work.
-
-Consider:
-
-- Additional data that could improve model performance.
-- Further feature engineering or model optimization.
-- Alternative algorithms or validation strategies.
-- Potential challenges when applying the model to new data.
-- How the model could be monitored or improved over time.
+- **Earlier prediction:** build a version using only enrollment and 1st-semester data, so students can be supported sooner.
+- **More features:** add the change in grades between semesters, to catch students whose performance drops.
+- **Decision threshold:** lower the probability threshold to catch more dropouts, if the university can handle more alerts.
+- **Pilot:** test the tool with advisors for one semester and measure whether supported students drop out less.
+- **Monitoring:** retrain every year with new student data and check that performance stays stable.
+- **Fairness:** check that the model performs similarly across gender, nationality and age groups.
 
 ## 8. Repository Structure
 
-The project follows this directory structure:
-
 ```text
 ├── data/
-│   ├── raw/           # Original datasets
-│   └── clean/         # Processed datasets
-├── notebooks/         # Jupyter notebooks
+│   ├── raw/           # Original dataset (data.csv)
+│   └── clean/         # Processed datasets (clean_data.csv, final_df_clean.csv,
+│                      #   selected_features.csv, enrolled_selected_features.csv)
+├── notebooks/         # Jupyter notebooks (purpose_username.ipynb)
 ├── figures/           # Charts and visualizations
-├── slides/            # Final presentation or link
+├── slides/            # Final presentation link
 ├── models/            # Trained models and pipelines
 ├── config.yaml        # Project file paths
 ├── pyproject.toml     # Python dependencies
@@ -152,28 +191,54 @@ The project follows this directory structure:
 
 Each directory contains its own README with additional information about file organization and naming conventions.
 
-### Trained Model or Pipeline
+### Trained Models and Pipelines
 
-Your final repository must include **at least one trained model or pipeline** saved in the `models/` directory using `joblib`.
+Every model is saved as a **complete pipeline**: the shared preprocessing step plus the model. The pipelines can be used directly on raw feature columns, without retraining.
 
-Whenever possible, save the complete preprocessing and modeling pipeline so that it can be reused without retraining.
+| File | Model | Test Dropout F1 | Test Dropout Recall | Test Accuracy |
+|---|---|---|---|---|
+| `models/logistic_regression_pipeline.joblib` | **Logistic Regression (tuned) – recommended** | **0.901** | **0.863** | **0.909** |
+| `models/gradient_boosting_pipeline.joblib` | Gradient Boosting (tuned) | 0.869 | 0.820 | 0.904 |
+| `models/decision_tree_pipeline.joblib` | Decision Tree (tuned) | 0.840 | 0.854 | 0.873 |
+| `models/random_forest_pipeline.joblib` | Random Forest | 0.806 | 0.806 | 0.902 |
+| `models/knn_pipeline.joblib` | KNN (baseline) | 0.747 | 0.669 | 0.822 |
 
-Document:
+**Shared preprocessing (`ColumnTransformer`), used by all models:**
 
-- The filename and location of the saved model or pipeline.
-- The expected input features and their format.
-- The steps required to load the model and generate predictions.
-- The model's purpose and main evaluation results.
+| Group | Columns | Steps |
+|---|---|---|
+| Ordinal | `prev_qual_level` | `SimpleImputer(strategy="median", add_indicator=True)` → `MinMaxScaler` |
+| Nominal | `application_mode_group`, `course_name` | `OneHotEncoder(handle_unknown="ignore")` |
+| Numerical | `admission_grade`, `age_at_enrollment`, `curricular_units_2nd_sem_enrolled`, `curricular_units_2nd_sem_approved`, `curricular_units_2nd_sem_grade` | `MinMaxScaler` |
+| Binary | `debtor`, `tuition_fees_up_to_date`, `gender`, `scholarship_holder` | passthrough (already 0/1) |
 
-The submitted model should be usable with the dependencies specified in `pyproject.toml` and `uv.lock`.
+- **Input:** a pandas DataFrame with these **12 feature columns**, in the same format as `data/clean/enrolled_selected_features.csv` (text labels for the nominal columns, numbers for the rest).
+- **Output:** `"Dropout"` or `"Graduate"` with `predict`, and a dropout probability with `predict_proba`.
+- **Training data:** `data/clean/selected_features.csv` (3,630 Graduate and Dropout students), 80/20 stratified split, `random_state=42`.
 
-Refer to `models/README.md` for additional instructions.
+**How to use a model:**
+
+```python
+import joblib
+import pandas as pd
+
+model = joblib.load("models/logistic_regression_pipeline.joblib")
+students = pd.read_csv("data/clean/enrolled_selected_features.csv")
+
+students["predicted_status"] = model.predict(students)
+dropout_col = list(model.classes_).index("Dropout")
+students["dropout_risk"] = model.predict_proba(students)[:, dropout_col]
+
+students.sort_values("dropout_risk", ascending=False).head(10)
+```
+
+Only load `.joblib` files from trusted sources.
 
 ## 9. Team Members
 
 | Name | Role | Main Contributions |
 |---|---|---|
-| ... | Project Manager | ... |
-| ... | Team Member | ... |
-| ... | Team Member | ... |
-
+| Bindu Valmiki | Project Manager | Project coordination; feature engineering of parents' qualifications and occupations; chi-square, mean-difference and correlation feature selection; **Gradient Boosting** model with GridSearchCV; predictions for enrolled students |
+| Charles Payne | Data Analyst | EDA; feature engineering of application mode, course, marital status, nationality and application order; KNN baseline; **Random Forest** model |
+| Telma Guerreiro | Data Analyst | Data cleaning; EDA; analysis of academic and age features; **Logistic Regression** model with GridSearchCV (recommended final model) |
+| Cem Kocyigit | Data Analyst | EDA; **Decision Tree** model with GridSearchCV |
