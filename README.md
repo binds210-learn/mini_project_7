@@ -4,7 +4,7 @@
 
 ## 1. Project Overview
 
-About **1 in 3 students** at the Polytechnic Institute of Portalegre (IPP), Portugal, leaves before graduating (32% in our data). Every dropout means a lost opportunity for the student and lost resources for the university.
+About **1 in 3 students** at the Polytechnic Institute of Portalegre (IPP), Portugal, leaves before graduating (38% in our data). Every dropout means a lost opportunity for the student and lost resources for the university.
 
 **Business problem:** the university wants fewer students to drop out. To do this, it needs to know **which students are at risk early enough** to offer them support, and **which factors are linked to dropout**.
 
